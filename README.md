@@ -595,26 +595,10 @@ Les données étant générées aléatoirement avec `dummy-json`, le poids exact
 
 ### Automatisation des mesures d'impact
 
-Afin de rendre les mesures reproductibles à chaque nouvelle version du projet, le scénario GreenIT a été intégré au workflow d'intégration continue de **GitHub Actions**.
+Afin de rendre les mesures reproductibles, l'évaluation du scénario prioritaire avec **GreenIT Analysis CLI** a été intégrée à **GitHub Actions**.
 
-À chaque `push`, le workflow réalise automatiquement les opérations suivantes :
+À chaque `push`, le workflow génère automatiquement `sample_data.json` à partir de `sample_data.hbs`, construit et lance l'application dans un conteneur Docker, exécute le scénario GreenIT puis publie le rapport HTML obtenu sous la forme d'un **artifact GitHub Actions**.
 
-1. récupération des sources du projet ;
-2. installation de Node.js et des dépendances ;
-3. génération de `sample_data.json` à partir de `sample_data.hbs` ;
-4. construction de la version de production avec `npm run build` ;
-5. démarrage du serveur nginx dans un conteneur Docker ;
-6. installation de GreenIT Analysis CLI ;
-7. exécution automatique du scénario `consult_products.yml` ;
-8. génération du rapport GreenIT ;
-9. publication du rapport HTML sous la forme d'un **artifact GitHub Actions**.
+Le fichier `sample_data.json` n'est donc plus versionné dans le dépôt : il est généré automatiquement lors de l'intégration continue.
 
-Le fichier `sample_data.json` n'est donc plus stocké directement dans le dépôt Git.
-
-Il est généré automatiquement au moment de l'intégration continue à partir du modèle `sample_data.hbs`.
-
-Cette approche permet également d'éviter de versionner un fichier généré volumineux et de reproduire automatiquement la mesure d'impact à chaque nouvelle version du projet.
-
-Le rapport HTML produit par GreenIT Analysis CLI est disponible dans les **Artifacts** de l'exécution GitHub Actions correspondante.
-
-L'exécution automatisée avec environ 3000 produits confirme les tendances observées lors des mesures locales : la page de liste atteint environ **21 000 éléments DOM** et son EcoIndex se dégrade fortement, tandis que les fiches détaillées conservent une structure DOM beaucoup plus légère.
+Cette automatisation permet de disposer d'une nouvelle mesure de l'impact du scénario à chaque nouvelle version de l'application.
