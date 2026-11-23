@@ -602,3 +602,55 @@ Afin de rendre les mesures reproductibles, l'évaluation du scénario prioritair
 Le fichier `sample_data.json` n'est donc plus versionné dans le dépôt : il est généré automatiquement lors de l'intégration continue.
 
 Cette automatisation permet de disposer d'une nouvelle mesure de l'impact du scénario à chaque nouvelle version de l'application.
+
+### Mesure de la consommation énergétique liée à la consultation
+
+Le logiciel GreenFrame permet d'estimer, pour les différents composants de l'architecture, la consommation énergétique :
+
+- du CPU, à partir du temps de calcul ;
+- de la mémoire vive, à partir de la quantité de données mémorisées ;
+- du disque, à partir des données lues et écrites ;
+- du réseau, à partir des données reçues et envoyées ;
+- pour le navigateur, de l'écran, à partir du temps d'exécution du scénario.
+
+Les mesures ont été réalisées sur deux scénarios : la consultation de la liste des produits et la consultation de la fiche détaillée d'un produit.
+
+#### (a) Consultation de la liste des produits
+
+| Composant | CPU (Wh) | Mémoire (Wh) | Disque (Wh) | Réseau (Wh) | Écran (Wh) | Total (Wh) |
+|---|---:|---:|---:|---:|---:|---:|
+| Navigateur | 0,0024 | 0,00032 | 0,0 | **0,012** | **0,068** | 0,083 |
+| Serveur Web | 0,000019 | 0,0000080 | 0,0 | **0,012** | 0,0 | 0,012 |
+
+L'empreinte estimée pour ce scénario est de **41,944 mg eq. CO₂**, pour une consommation totale estimée à **94,895 mWh**.
+
+#### (b) Consultation d'un produit
+
+| Composant | CPU (Wh) | Mémoire (Wh) | Disque (Wh) | Réseau (Wh) | Écran (Wh) | Total (Wh) |
+|---|---:|---:|---:|---:|---:|---:|
+| Navigateur | 0,0026 | 0,00013 | 0,0 | **0,012** | **0,069** | 0,084 |
+| Serveur Web | 0,000012 | 0,0000073 | 0,0 | **0,012** | 0,0 | 0,012 |
+
+L'empreinte estimée pour ce scénario est de **42,312 mg eq. CO₂**, pour une consommation totale estimée à **95,728 mWh**.
+
+*Tab. 6 : Estimation avec GreenFrame de la consommation énergétique de la consultation de la liste des produits et de la fiche détaillée d'un produit.*
+
+Les résultats montrent que la consommation énergétique estimée de la consultation de la liste des produits est presque équivalente à celle de la consultation d'un seul produit : **94,895 mWh contre 95,728 mWh**.
+
+Ce résultat complète les observations réalisées précédemment avec EcoIndex. Même si la liste contenant environ 3000 produits possède un DOM beaucoup plus important que la fiche détaillée, cette différence n'entraîne pas ici une augmentation importante de la consommation énergétique estimée.
+
+Les mesures montrent notamment que les deux scénarios transfèrent pratiquement la même quantité de données sur le réseau : environ **2,36 Mo pour la liste** et **2,37 Mo pour la fiche détaillée**. Cela s'explique par l'architecture actuelle de l'application : le fichier contenant l'ensemble du catalogue est récupéré même lorsqu'un seul produit doit être affiché.
+
+La consommation liée au réseau est ainsi estimée à environ **0,012 Wh côté navigateur et 0,012 Wh côté serveur** dans les deux scénarios.
+
+L'écran constitue également la principale source de consommation du côté client, avec environ **0,068 Wh pour la liste** et **0,069 Wh pour la fiche produit**. Les temps d'exécution des deux scénarios étant proches, respectivement environ **17,5 s et 17,7 s d'utilisation de l'écran**, leur consommation associée est elle aussi très similaire.
+
+La consommation du CPU et de la mémoire reste relativement faible en comparaison.
+
+Les principaux postes de consommation observés sont donc :
+
+- l'écran du client ;
+- le réseau du client ;
+- le réseau du serveur.
+
+Ces résultats renforcent l'intérêt de modifier l'architecture de l'application afin de ne transmettre que les données nécessaires à la consultation. L'introduction d'une base de données et d'un filtrage côté serveur devrait notamment permettre de réduire le volume de données envoyé lorsqu'un utilisateur consulte un seul produit.
