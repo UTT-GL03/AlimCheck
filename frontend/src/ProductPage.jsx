@@ -1,20 +1,23 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 
+const backendUrl = window.location.hostname.endsWith('.app.github.dev')
+  ? `${window.location.protocol}//${window.location.hostname.replace(
+      '-80.app.github.dev',
+      '-5984.app.github.dev'
+    )}`
+  : 'http://localhost:5984'
+
 function ProductPage() {
   const { id } = useParams()
 
   const [product, setProduct] = useState(null)
 
   useEffect(() => {
-    fetch('/sample_data.json')
+    fetch(`${backendUrl}/alimcheck/${id}`)
       .then(response => response.json())
       .then(data => {
-        const selectedProduct = data.products.find(
-          product => String(product.id) === id
-        )
-
-        setProduct(selectedProduct)
+        setProduct(data)
       })
   }, [id])
 

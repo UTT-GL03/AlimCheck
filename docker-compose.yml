@@ -6,4 +6,50 @@ services:
       - ./frontend/dist:/usr/share/nginx/html:ro
       - ./settings/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     ports:
-      - 80:80
+      - "80:80"
+
+  couchdb:
+    image: couchdb:3
+    environment:
+      COUCHDB_USER: admin
+      COUCHDB_PASSWORD: admin123
+    ports:
+      - "5984:5984"
+
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5984"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  accessible_backend:
+    image: curlimages/curl
+    depends_on:
+      couchdb:
+        condition: service_healthy
+
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        curl -X PUT -u 'admin:admin123' http://couchdb:5984/_node/_local/_config/chttpd/enable_cors --data '"true"'
+        curl -X PUT -u 'admin:admin123' http://couchdb:5984/_node/_local/_config/cors/origins --data '"*"'
+        curl -X PUT -u 'admin:admin123' http://couchdb:5984/alimcheck
+        curl -X PUT -u 'admin:admin123' http://couchdb:5984/alimcheck/_security \
+          -H "Content-Type: application/json" \
+          --data '{"members":{"roles":[]},"admins":{"roles":["_admin"]}}'
+  sample_data:
+    image: curlimages/curl
+    volumes:
+      - ./frontend/dist/sample_data.json:/sample_data.json:ro
+
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        curl -X POST http://couchdb:5984/alimcheck/_bulk_docs \
+          -H "Content-Type: application/json" \
+          -u 'admin:admin123' \
+          -d @/sample_data.json
+
+    depends_on:
+      accessible_backend:
+        condition: service_completed_successfully

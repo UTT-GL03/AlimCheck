@@ -1,0 +1,14 @@
+baseURL: http://localhost
+
+projectName: AlimCheck
+
+scenarios:
+  - name: Consulter la liste des produits
+    path: ./scenarios/consult_products.js
+
+  - name: Consulter un produit
+    path: ./scenarios/consult_product.js
+
+containers:
+  - alimcheck-static_hosting-1
+  - alimcheck-couchdb-1
