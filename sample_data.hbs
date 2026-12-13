@@ -1,6 +1,29 @@
 {
   "docs": [
-    {{#repeat 3000}}
+    {
+      "_id": "fixed-chocolat-noir-70",
+      "name": "Chocolat noir 70%",
+      "brand": "Carrefour",
+      "category": "Chocolat",
+      "ingredients": ["cacao", "sucre", "beurre de cacao"],
+      "allergen": "Soja",
+      "nutrition": {
+        "energy_kcal": 500,
+        "proteins_g": 8,
+        "carbohydrates_g": 45,
+        "sugars_g": 30,
+        "fat_g": 35,
+        "salt_g": 0.02
+      },
+      "organic": false,
+      "vegan": true,
+      "vegetarian": true,
+      "glutenFree": true,
+      "halalCertification": "Information non disponible",
+      "nutriScore": "D"
+    },
+
+    {{#repeat 2999}}
     {
       "_id": "{{int 1000000000000 9999999999999}}",
       "name": "{{random
