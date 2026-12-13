@@ -654,3 +654,129 @@ Les principaux postes de consommation observés sont donc :
 - le réseau du serveur.
 
 Ces résultats renforcent l'intérêt de modifier l'architecture de l'application afin de ne transmettre que les données nécessaires à la consultation. L'introduction d'une base de données et d'un filtrage côté serveur devrait notamment permettre de réduire le volume de données envoyé lorsqu'un utilisateur consulte un seul produit.
+## Introduction de CouchDB
+
+### Mise en place d'une base de données côté serveur
+
+Les mesures réalisées lors du passage à l'échelle ont montré une limite importante de l'architecture précédente : le frontend récupérait l'ensemble du fichier `sample_data.json`, contenant environ 3000 produits, même lorsqu'un seul produit devait être consulté.
+
+Afin de réduire la quantité de données transférées, nous avons introduit **CouchDB** comme base de données côté serveur.
+
+L'échantillon de données a été adapté au format attendu par CouchDB. La collection `products` a été remplacée par `docs` et l'identifiant `id` par `_id`.
+
+Les 3000 produits peuvent ainsi être importés dans la base `alimcheck` grâce à l'API :
+
+`/alimcheck/_bulk_docs`
+
+Le frontend a ensuite été adapté pour récupérer les données directement depuis CouchDB.
+
+Pour la liste des produits, l'application utilise :
+
+`/alimcheck/_all_docs?include_docs=true`
+
+Pour une fiche produit, elle utilise directement l'identifiant de la ressource :
+
+`/alimcheck/{id}`
+
+Cette deuxième requête permet de récupérer uniquement le produit demandé au lieu de télécharger l'ensemble du catalogue.
+
+### Automatisation du lancement et de la configuration de CouchDB
+
+CouchDB a été intégré à `docker-compose.yml` afin que l'ensemble de l'architecture puisse être lancé avec une seule commande :
+
+`docker compose up --detach`
+
+Le lancement comprend désormais :
+
+- le serveur Web nginx ;
+- CouchDB ;
+- la configuration du CORS ;
+- la création de la base `alimcheck` ;
+- l'import automatique de l'échantillon de 3000 produits.
+
+Un `healthcheck` est utilisé afin de vérifier que CouchDB est réellement disponible avant de lancer les opérations de configuration.
+
+Cette synchronisation est nécessaire car le démarrage du conteneur CouchDB ne signifie pas que le service est immédiatement prêt à accepter des requêtes.
+
+Le service chargé de configurer CouchDB dépend donc de l'état `healthy` du conteneur. Le chargement de l'échantillon attend ensuite que cette configuration soit terminée avec succès.
+
+Cette procédure a également été intégrée à GitHub Actions. Le build du frontend est généré une seule fois puis réutilisé pour les mesures EcoIndex et GreenFrame. Les résultats sont publiés automatiquement sous forme d'artifacts :
+
+- `frontend-build` ;
+- `EcoIndex` ;
+- `Consumption`.
+
+## Impact de l'introduction de CouchDB
+
+### Consultation d'un produit
+
+Avant CouchDB, la consultation d'un seul produit nécessitait le téléchargement du fichier contenant l'ensemble des 3000 produits.
+
+Après l'introduction de CouchDB, la fiche produit peut être récupérée directement à partir de son identifiant.
+
+| Indicateur | Avant CouchDB | Après CouchDB | Explication |
+|---|---:|---:|---|
+| EcoIndex | 81 A | 91 A | La fiche récupère désormais uniquement le document demandé. |
+| Taille du DOM | 53 | 53 | La structure HTML de la fiche ne change pas. |
+| Taille transférée | environ 1,94 Mo | moins de 1 Ko | Le catalogue complet n'est plus téléchargé pour consulter un seul produit. |
+| Consommation GreenFrame | 95,728 mWh | 73,178 mWh | La réduction du trafic réseau diminue la consommation estimée. |
+| Empreinte GreenFrame | 42,312 mg CO₂e | 32,344 mg CO₂e | L'empreinte estimée diminue avec la réduction des échanges réseau. |
+
+Les résultats montrent donc une nette amélioration de la consultation d'une ressource individuelle.
+
+Le DOM reste identique car l'interface affichée est la même, mais la quantité de données transférées diminue très fortement.
+
+Les mesures GreenFrame montrent également une réduction d'environ un quart de la consommation énergétique estimée pour la consultation directe d'une fiche produit.
+
+### Consultation de la liste des produits
+
+L'introduction de CouchDB n'améliore en revanche que très peu la page contenant la liste complète des produits.
+
+La requête :
+
+`_all_docs?include_docs=true`
+
+récupère toujours l'ensemble des 3000 documents.
+
+La page contient donc toujours environ **21 000 éléments DOM** et conserve un EcoIndex proche de **35 E**.
+
+Les mesures GreenFrame montrent également que cette page reste coûteuse. Après l'introduction de CouchDB, la consultation de la liste des produits présente une consommation énergétique estimée à **422,044 mWh** et une empreinte de **186,543 mg eq. CO₂**.
+
+Cette consommation élevée s'explique notamment par le fait que les 3000 produits sont toujours récupérés et affichés simultanément, ce qui augmente fortement le temps de traitement, l'utilisation du CPU et le temps d'affichage.
+
+CouchDB résout donc le problème du chargement inutile du catalogue lors de la consultation d'une fiche, mais ne résout pas à lui seul le problème de l'affichage de la liste complète.
+
+### Comparaison client / serveur
+
+Après l'introduction de CouchDB, GreenFrame permet de distinguer trois composants :
+
+- le navigateur côté client ;
+- nginx, qui héberge le frontend ;
+- CouchDB, qui fournit les données.
+
+La consommation du serveur Web nginx reste faible.
+
+CouchDB introduit une consommation supplémentaire côté serveur, notamment pour le CPU, la mémoire et le réseau. Cependant, cette consommation permet d'éviter le transfert inutile de l'ensemble du catalogue lors de la consultation d'une ressource individuelle.
+
+Le gain obtenu côté réseau pour une fiche produit est donc supérieur au surcoût introduit par l'utilisation de la base de données dans ce scénario.
+
+La page de liste présente une situation différente : puisque les 3000 documents sont toujours demandés, le volume transféré et le nombre d'éléments affichés restent élevés.
+
+| Composant | CPU (Wh) | Mémoire (Wh) | Réseau (Wh) | Écran (Wh) | Total (Wh) |
+|---|---:|---:|---:|---:|---:|
+| Navigateur | 0,00066 | 0,000048 | 0,0020 | 0,068 | 0,070 |
+| nginx | 0,0000027 | 0,0000031 | 0,0019 | 0 | 0,0020 |
+| CouchDB | 0,00083 | 0,000053 | 0,0000087 | 0 | 0,00089 |
+
+### Limites et améliorations possibles
+
+Les résultats montrent que le filtrage côté serveur est particulièrement pertinent pour la consultation d'une ressource individuelle.
+
+Pour améliorer également la liste des produits, plusieurs évolutions peuvent être envisagées :
+
+- ajouter une pagination côté serveur ;
+- limiter le nombre de produits récupérés par requête ;
+- charger progressivement les résultats ;
+- utiliser une liste virtualisée afin de ne pas créer simultanément des milliers d'éléments dans le DOM.
+
+L'introduction de CouchDB améliore donc l'architecture d'AlimCheck, mais elle montre également qu'une base de données ne suffit pas à garantir la sobriété du service : les requêtes effectuées et la manière dont les données sont affichées restent déterminantes.
