@@ -780,3 +780,36 @@ Pour améliorer également la liste des produits, plusieurs évolutions peuvent 
 - utiliser une liste virtualisée afin de ne pas créer simultanément des milliers d'éléments dans le DOM.
 
 L'introduction de CouchDB améliore donc l'architecture d'AlimCheck, mais elle montre également qu'une base de données ne suffit pas à garantir la sobriété du service : les requêtes effectuées et la manière dont les données sont affichées restent déterminantes.
+
+## Limitation du nombre de produits affichés — v2.0.1
+
+### Stratégie de limitation
+
+Lors du passage à l'échelle, le catalogue d'AlimCheck contient environ **3000 produits**. La version précédente récupère l'ensemble de ces produits avec la requête :
+
+`_all_docs?include_docs=true`
+
+Cette stratégie entraîne le transfert de l'ensemble du catalogue et la création d'environ 21 000 éléments dans le DOM.
+
+Afin de limiter l'impact de la page de liste, nous choisissons désormais de récupérer **20 produits à la fois**.
+
+Les produits seront triés par **nom dans l'ordre alphabétique** afin d'obtenir un ordre d'affichage stable et compréhensible pour l'utilisateur.
+
+Pour la liste, seuls les champs nécessaires à l'affichage seront récupérés :
+
+- `_id` ;
+- `name` ;
+- `brand` ;
+- `category` ;
+- `nutriScore`.
+
+La fiche détaillée d'un produit continuera à être récupérée individuellement à partir de son identifiant.
+
+Cette stratégie doit permettre :
+
+- de réduire le volume de données transférées ;
+- de réduire fortement le nombre d'éléments présents simultanément dans le DOM ;
+- de diminuer le temps de rendu de la liste ;
+- de proposer ensuite un chargement des éléments suivants à la demande.
+
+La récupération des produits sera réalisée avec les requêtes **Mango** de CouchDB. La navigation entre les différents groupes de résultats utilisera le mécanisme de `bookmark` fourni par CouchDB.
