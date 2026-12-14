@@ -813,3 +813,188 @@ Cette stratégie doit permettre :
 - de proposer ensuite un chargement des éléments suivants à la demande.
 
 La récupération des produits sera réalisée avec les requêtes **Mango** de CouchDB. La navigation entre les différents groupes de résultats utilisera le mécanisme de `bookmark` fourni par CouchDB.
+
+## Limitation du nombre de produits affichés — v2.0.1
+
+### Problème identifié
+
+Après l'introduction de CouchDB, la consultation d'une fiche produit a été fortement améliorée car un seul document est récupéré à partir de son identifiant.
+
+En revanche, la page de liste restait coûteuse car la requête :
+
+`_all_docs?include_docs=true`
+
+récupérait toujours l'ensemble des **3000 produits**.
+
+Cette stratégie entraînait notamment :
+
+- environ **21 017 éléments dans le DOM** ;
+- près de **2 Mo de données transférées** ;
+- un EcoIndex de seulement **35 E** ;
+- une consommation énergétique importante pour l'affichage de la liste.
+
+Afin de réduire cet impact, nous avons décidé de limiter le nombre de produits récupérés et affichés simultanément.
+
+### Stratégie retenue
+
+La nouvelle version récupère seulement **20 produits à la fois**.
+
+Les produits sont triés par nom afin d'obtenir un ordre d'affichage stable.
+
+Pour la liste, seuls les champs nécessaires sont récupérés :
+
+- `_id` ;
+- `name` ;
+- `brand` ;
+- `category` ;
+- `nutriScore`.
+
+La fiche détaillée continue à être récupérée individuellement à partir de l'identifiant du produit.
+
+### Utilisation des requêtes Mango
+
+La récupération de la liste utilise maintenant l'API Mango de CouchDB avec l'endpoint :
+
+`/alimcheck/_find`
+
+La requête utilise notamment :
+
+- un `selector` sur le champ `name` ;
+- un tri alphabétique sur `name` ;
+- une limite de **20 documents** ;
+- une sélection des champs réellement nécessaires.
+
+Un index Mango appelé `by_name` a également été créé sur le champ `name` afin de permettre le tri et d'éviter un parcours complet de la base.
+
+Cet index est désormais créé automatiquement lors du démarrage de l'application avec Docker Compose.
+
+### Pagination avec bookmark
+
+CouchDB retourne un `bookmark` avec chaque résultat Mango.
+
+Ce bookmark est conservé côté frontend et envoyé dans la requête suivante lorsque l'utilisateur clique sur le bouton **Suivant**.
+
+Cela permet de récupérer les 20 produits suivants sans charger de nouveau l'ensemble du catalogue.
+
+Le mécanisme de navigation devient donc :
+
+`20 premiers produits → bookmark → 20 produits suivants → bookmark → ...`
+
+Cette approche permet de limiter à la fois le volume de données transférées et le nombre d'éléments présents simultanément dans le DOM.
+
+### Proxy nginx
+
+Lors de l'utilisation du frontend dans GitHub Codespaces, les requêtes directes entre le port du frontend et le port CouchDB provoquaient des problèmes de CORS.
+
+Nous avons donc ajouté un proxy dans nginx.
+
+Le frontend utilise désormais :
+
+`/api/alimcheck/...`
+
+et nginx transmet les requêtes vers :
+
+`couchdb:5984`
+
+Ainsi, le navigateur communique uniquement avec le serveur nginx sur le même domaine, tandis que nginx communique directement avec CouchDB à l'intérieur du réseau Docker.
+
+Cette architecture simplifie également la communication entre le frontend et le backend.
+
+## Impact de la limitation du nombre de produits
+
+### Mesures EcoIndex
+
+Les mesures ont été réalisées avant et après la limitation de la liste à 20 produits.
+
+| Indicateur | Avant pagination | Après pagination | Évolution |
+|---|---:|---:|---:|
+| EcoIndex | 35 E | **83 A** | +48 points |
+| GES estimé | 2,30 gCO₂e | **1,34 gCO₂e** | **−41,7 %** |
+| Eau | 3,45 cl | **2,01 cl** | **−41,7 %** |
+| Taille du DOM | 21 017 | **136** | **−99,35 %** |
+| Requêtes | 5 | **5** | stable |
+| Taille de la page | 1995,365 Ko | **361,828 Ko** | **−81,9 %** |
+
+La principale amélioration concerne la taille du DOM.
+
+Avant la pagination, les 3000 produits étaient affichés simultanément et généraient environ **21 017 éléments DOM**.
+
+Après la limitation à 20 produits, le DOM ne contient plus que **136 éléments**, soit une réduction de plus de **99 %**.
+
+Le volume de données transférées diminue également fortement, passant d'environ **1995 Ko à 362 Ko**.
+
+L'EcoIndex passe ainsi de **35 E à 83 A**.
+
+### Résultats du scénario EcoIndex
+
+Les différentes étapes du scénario donnent désormais les résultats suivants :
+
+| Étape | EcoIndex | DOM | Requêtes | Taille transférée |
+|---|---:|---:|---:|---:|
+| Consulter la liste des produits | **83 A** | 136 | 5 | 361,828 Ko |
+| Consulter un premier produit | **94 A** | 53 | faible | faible |
+| Revenir à la liste | **87 A** | 136 | 1 | 2,886 Ko |
+| Consulter un deuxième produit | **92 A** | 53 | faible | faible |
+
+La liste reste légèrement plus coûteuse que la fiche détaillée, mais son impact est maintenant beaucoup plus faible que dans la version précédente.
+
+### Mesures GreenFrame
+
+Les mesures GreenFrame confirment également l'amélioration de la page de liste.
+
+| Indicateur | Avant pagination | Après pagination | Évolution |
+|---|---:|---:|---:|
+| Consommation énergétique | 442,250 mWh | **78,879 mWh** | **−82,2 %** |
+| Empreinte estimée | 195,474 mg CO₂e | **34,865 mg CO₂e** | **−82,2 %** |
+| Réseau navigateur | 2,34 Mo | **0,384 Mo** | **−83,6 %** |
+| Réseau CouchDB | 1,96 Mo | **5,16 Ko** | **−99,7 %** |
+| Temps total du scénario | 79,7 s | **19,4 s** | **−75,7 %** |
+
+La consommation énergétique estimée de la liste diminue donc d'environ **82 %**.
+
+Cette amélioration s'explique principalement par :
+
+- la réduction du nombre de documents récupérés ;
+- la réduction du volume réseau ;
+- la forte réduction du DOM ;
+- la diminution du temps nécessaire pour traiter et afficher la page.
+
+La quantité de données transférées par CouchDB passe notamment d'environ **1,96 Mo à seulement 5,16 Ko** pour la liste.
+
+### Impact sur la fiche produit
+
+La consultation d'une fiche produit reste pratiquement inchangée.
+
+Elle passe d'environ **73,768 mWh** avant pagination à **73,604 mWh** après pagination.
+
+Cette faible différence est logique : avant cette optimisation, la fiche produit récupérait déjà uniquement le document correspondant à l'identifiant demandé.
+
+La pagination cible donc principalement la page de liste.
+
+## Comparaison des différentes versions
+
+L'évolution de l'architecture permet d'observer plusieurs étapes d'optimisation.
+
+| Version | Fonctionnement | Principal problème / amélioration |
+|---|---|---|
+| v1.0.0 | Données statiques intégrées au frontend | Prototype léger mais peu représentatif d'une architecture réelle |
+| v1.0.1 | Chargement dynamique de `sample_data.json` | Le catalogue complet est téléchargé |
+| v2.0.0 | Introduction de CouchDB | La fiche produit est fortement optimisée, mais la liste récupère encore 3000 produits |
+| v2.0.1 | Mango + limite de 20 produits + bookmark | Forte réduction du DOM, du réseau et de la consommation énergétique de la liste |
+
+## Conclusion
+
+La limitation du nombre de produits récupérés constitue une amélioration importante de la sobriété du service.
+
+L'introduction de CouchDB avait déjà permis d'optimiser la consultation d'une fiche individuelle. Cependant, la page de liste restait particulièrement coûteuse car elle récupérait et affichait les 3000 produits.
+
+L'utilisation de Mango, d'un index sur le nom, d'une limite de 20 produits et du mécanisme de `bookmark` permet désormais de ne récupérer que les données nécessaires.
+
+Les mesures confirment cette amélioration :
+
+- EcoIndex de la liste : **35 E → 83 A** ;
+- DOM : **21 017 → 136 éléments** ;
+- consommation GreenFrame : **442,250 → 78,879 mWh** ;
+- empreinte estimée : **195,474 → 34,865 mg CO₂e**.
+
+Cette évolution montre que l'impact d'un service ne dépend pas uniquement de la technologie utilisée côté serveur, mais également de la quantité de données demandées, transférées et affichées côté client.
