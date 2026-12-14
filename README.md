@@ -967,3 +967,78 @@ Les mesures confirment cette amélioration :
 - empreinte estimée : **195,474 → 34,865 mg CO₂e**.
 
 Cette évolution montre que l'impact d'un service ne dépend pas uniquement de la technologie utilisée côté serveur, mais également de la quantité de données demandées, transférées et affichées côté client.
+
+## Amélioration de l'expérience utilisateur — Itération n°1
+
+### Ajout d'une recherche par nom
+
+La première amélioration fonctionnelle consiste à permettre à l'utilisateur de rechercher directement un produit par son nom.
+
+Dans la version v2.0.1, l'utilisateur pouvait parcourir les produits par groupes de 20, mais il devait naviguer dans la liste pour retrouver un produit précis.
+
+Une barre de recherche a donc été ajoutée au-dessus de la liste des produits.
+
+L'utilisateur peut saisir le début du nom d'un produit, par exemple `chocolat`, puis lancer la recherche.
+
+La recherche est effectuée directement côté CouchDB avec une requête Mango. Le frontend ne récupère donc pas l'ensemble des 3000 produits pour effectuer le filtrage.
+
+La requête utilise des bornes sur le champ `name`, déjà indexé avec l'index `by_name`.
+
+Par exemple, pour une recherche sur `Barre`, la requête utilise une condition équivalente à :
+
+`name >= "Barre"` et `name < "Barrf"`
+
+Le nombre de résultats reste limité à **20 produits maximum**.
+
+Le mécanisme de `bookmark` reste également utilisé pour permettre de consulter les résultats suivants.
+
+Cette solution améliore donc l'expérience utilisateur tout en conservant le principe de limitation des données introduit dans la version v2.0.1.
+
+### Comparaison EcoIndex
+
+Les mesures ont été réalisées avec le même environnement automatisé que pour la version précédente.
+
+| Indicateur | v2.0.1 | Itération n°1 | Évolution |
+|---|---:|---:|---:|
+| EcoIndex | **83 A** | **83 A** | Stable |
+| GES estimé | 1,34 gCO₂e | **1,34 gCO₂e** | Stable |
+| Taille du DOM | 136 | **140** | +2,9 % |
+| Requêtes | 5 | **6** | +1 requête |
+| Taille de la page | 361,828 Ko | **365,511 Ko** | +1,0 % |
+
+L'ajout de la barre de recherche ne dégrade pas le score EcoIndex, qui reste à **83 A**.
+
+La légère augmentation du DOM correspond aux nouveaux éléments d'interface nécessaires à la recherche.
+
+Une requête réseau supplémentaire apparaît lorsque l'utilisateur lance une recherche. Cette requête est toutefois limitée aux produits recherchés et ne provoque pas le téléchargement de l'ensemble du catalogue.
+
+### Comparaison GreenFrame
+
+| Indicateur | v2.0.1 | Itération n°1 | Évolution |
+|---|---:|---:|---:|
+| Consommation énergétique | 78,879 mWh | **82,610 mWh** | +4,7 % |
+| Empreinte estimée | 34,865 mg CO₂e | **36,514 mg CO₂e** | +4,7 % |
+| Réseau navigateur | environ 0,384 Mo | **environ 0,389 Mo** | +1,3 % |
+| Réseau CouchDB | environ 5,16 Ko | **environ 10,2 Ko** | +5 Ko |
+
+GreenFrame montre une légère augmentation de la consommation énergétique, d'environ **4,7 %**.
+
+Cette augmentation reste limitée et s'explique principalement par l'ajout d'une interaction utilisateur et d'une requête supplémentaire vers CouchDB.
+
+Le trafic CouchDB augmente en proportion, mais les volumes restent très faibles : environ **10 Ko** sont échangés lors du scénario.
+
+La consultation directe d'une fiche produit reste pratiquement inchangée, avec une consommation mesurée à environ **73,446 mWh**.
+
+### Analyse
+
+Cette première itération montre qu'il est possible d'améliorer l'utilisabilité d'AlimCheck sans remettre en cause les optimisations environnementales obtenues précédemment.
+
+L'utilisateur peut maintenant accéder plus rapidement aux produits qui l'intéressent, tandis que :
+
+- seulement 20 produits maximum sont récupérés ;
+- la recherche est exécutée côté serveur ;
+- l'index CouchDB existant est réutilisé ;
+- le catalogue complet n'est jamais transféré ;
+- l'EcoIndex reste classé **A**.
+
+Le léger surcoût énergétique observé est donc compensé par une amélioration réelle de l'expérience utilisateur et reste très faible par rapport à la version qui chargeait les 3000 produits simultanément.
