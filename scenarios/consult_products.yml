@@ -1,12 +1,12 @@
 - name: Consulter les produits
   url: http://localhost/products
-  waitForSelector: .product-grid article
+  waitForSelector: article
 
   actions:
 
     - name: Choisir un premier produit
       type: click
-      element: .product-grid article:nth-child(1) h3 a
+      element: article:nth-of-type(1) h2 a
       pageChange: true
       waitForSelector: article h2
 
@@ -14,10 +14,10 @@
       type: click
       element: nav a
       pageChange: true
-      waitForSelector: .product-grid article
+      waitForSelector: article
 
     - name: Choisir un deuxième produit
       type: click
-      element: .product-grid article:nth-child(2) h3 a
+      element: article:nth-of-type(2) h2 a
       pageChange: true
       waitForSelector: article h2
