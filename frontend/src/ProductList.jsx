@@ -7,13 +7,42 @@ function ProductList() {
   const [products, setProducts] = useState([])
   const [bookmark, setBookmark] = useState(null)
 
-  const loadProducts = (currentBookmark = null) => {
-    const body = {
-      selector: {
+  const [searchInput, setSearchInput] = useState('')
+  const [searchTerm, setSearchTerm] = useState('')
+
+  const getUpperBound = (value) => {
+    if (!value) {
+      return null
+    }
+
+    const lastCharacter = value[value.length - 1]
+    const nextCharacter = String.fromCharCode(
+      lastCharacter.charCodeAt(0) + 1
+    )
+
+    return value.slice(0, -1) + nextCharacter
+  }
+
+  const loadProducts = (currentBookmark = null, term = searchTerm) => {
+    let selector
+
+    if (term) {
+      selector = {
+        name: {
+          $gte: term,
+          $lt: getUpperBound(term),
+        },
+      }
+    } else {
+      selector = {
         name: {
           $gt: '',
         },
-      },
+      }
+    }
+
+    const body = {
+      selector,
       sort: [
         {
           name: 'asc',
@@ -47,13 +76,53 @@ function ProductList() {
       })
   }
 
+  const handleSearch = (event) => {
+    event.preventDefault()
+
+    const term = searchInput.trim()
+
+    setSearchTerm(term)
+    setBookmark(null)
+
+    loadProducts(null, term)
+  }
+
+  const handleReset = () => {
+    setSearchInput('')
+    setSearchTerm('')
+    setBookmark(null)
+
+    loadProducts(null, '')
+  }
+
   useEffect(() => {
-    loadProducts()
+    loadProducts(null, '')
   }, [])
 
   return (
     <>
       <h1>Produits</h1>
+
+      <form onSubmit={handleSearch}>
+        <input
+          type="text"
+          placeholder="Rechercher un produit..."
+          value={searchInput}
+          onChange={event => setSearchInput(event.target.value)}
+        />
+
+        <button type="submit">
+          Rechercher
+        </button>
+
+        <button type="button" onClick={handleReset}>
+          Réinitialiser
+        </button>
+      </form>
+
+      {products.length === 0 && (
+        <p>Aucun produit trouvé.</p>
+      )}
 
       {products.map(product => (
         <article key={product._id}>
@@ -69,9 +138,11 @@ function ProductList() {
         </article>
       ))}
 
-      <button onClick={() => loadProducts(bookmark)}>
-        Suivant
-      </button>
+      {products.length > 0 && (
+        <button onClick={() => loadProducts(bookmark, searchTerm)}>
+          Suivant
+        </button>
+      )}
     </>
   )
 }
