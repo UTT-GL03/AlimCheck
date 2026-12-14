@@ -1,12 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 
-const backendUrl = window.location.hostname.endsWith('.app.github.dev')
-  ? `${window.location.protocol}//${window.location.hostname.replace(
-      '-80.app.github.dev',
-      '-5984.app.github.dev'
-    )}`
-  : 'http://localhost:5984'
+const backendUrl = '/api'
 
 function ProductPage() {
   const { id } = useParams()
