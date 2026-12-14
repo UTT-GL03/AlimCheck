@@ -1086,18 +1086,29 @@ L'augmentation du DOM est très faible et correspond principalement aux boutons 
 
 La requête supplémentaire correspond au chargement d'une page supplémentaire de résultats.
 
+
 ### Comparaison GreenFrame
 
 | Indicateur | Itération n°1 | Itération n°2 | Évolution |
 |---|---:|---:|---:|
 | Consommation énergétique | 82,610 mWh | **84,305 mWh** | +2,1 % |
 | Empreinte estimée | 36,514 mg CO₂e | **37,263 mg CO₂e** | +2,1 % |
+| Réseau navigateur | 389 Ko | **398 Ko** | +2,3 % |
+| Réseau nginx | 399 Ko | **418 Ko** | +4,8 % |
+| Réseau CouchDB | 10,2 Ko | **20,3 Ko** | +99 % |
+| Temps total du scénario | 19,8 s | **19,7 s** | quasi stable |
 
-La consommation énergétique augmente légèrement d'environ **2 %**.
+Les mesures GreenFrame montrent une légère augmentation de la consommation énergétique, d'environ **2,1 %**, tandis que le temps total du scénario reste pratiquement identique.
 
-Cette hausse reste faible et s'explique par les interactions supplémentaires du scénario : l'utilisateur consulte une page suivante puis revient à la page précédente.
+Le trafic réseau du navigateur augmente très peu, passant d'environ **389 Ko à 398 Ko**.
 
-La consultation d'une fiche produit reste également stable, avec une consommation mesurée à environ **73,643 mWh**.
+Le trafic entre nginx et CouchDB augmente également en raison des actions supplémentaires de pagination. Le volume réseau mesuré côté CouchDB passe d'environ **10,2 Ko à 20,3 Ko**. Bien que cela représente presque un doublement en pourcentage, l'augmentation absolue reste très faible, de l'ordre de **10 Ko**.
+
+Cette augmentation s'explique par le fait que l'utilisateur consulte une page supplémentaire puis revient à la page précédente, ce qui entraîne des requêtes Mango supplémentaires vers CouchDB.
+
+Malgré cette navigation supplémentaire, la consommation énergétique n'augmente que légèrement et l'EcoIndex reste classé **A**.
+
+L'amélioration de l'expérience utilisateur est donc obtenue sans dégradation importante de l'impact environnemental du service.
 
 ### Analyse
 
