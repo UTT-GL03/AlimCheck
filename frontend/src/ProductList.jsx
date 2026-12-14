@@ -10,6 +10,11 @@ function ProductList() {
   const [searchInput, setSearchInput] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
 
+  const [currentBookmark, setCurrentBookmark] = useState(null)
+  const [bookmarkHistory, setBookmarkHistory] = useState([])
+  const [pageNumber, setPageNumber] = useState(1)
+  const [hasNextPage, setHasNextPage] = useState(false)
+
   const getUpperBound = (value) => {
     if (!value) {
       return null
@@ -23,7 +28,10 @@ function ProductList() {
     return value.slice(0, -1) + nextCharacter
   }
 
-  const loadProducts = (currentBookmark = null, term = searchTerm) => {
+  const loadProducts = (
+    requestBookmark = null,
+    term = searchTerm
+  ) => {
     let selector
 
     if (term) {
@@ -58,8 +66,8 @@ function ProductList() {
       ],
     }
 
-    if (currentBookmark) {
-      body.bookmark = currentBookmark
+    if (requestBookmark) {
+      body.bookmark = requestBookmark
     }
 
     fetch(`${backendUrl}/alimcheck/_find`, {
@@ -73,6 +81,7 @@ function ProductList() {
       .then(data => {
         setProducts(data.docs)
         setBookmark(data.bookmark)
+        setHasNextPage(data.docs.length === 20)
       })
   }
 
@@ -82,7 +91,9 @@ function ProductList() {
     const term = searchInput.trim()
 
     setSearchTerm(term)
-    setBookmark(null)
+    setCurrentBookmark(null)
+    setBookmarkHistory([])
+    setPageNumber(1)
 
     loadProducts(null, term)
   }
@@ -90,9 +101,45 @@ function ProductList() {
   const handleReset = () => {
     setSearchInput('')
     setSearchTerm('')
-    setBookmark(null)
+    setCurrentBookmark(null)
+    setBookmarkHistory([])
+    setPageNumber(1)
 
     loadProducts(null, '')
+  }
+
+  const handleNext = () => {
+    if (!bookmark) {
+      return
+    }
+
+    setBookmarkHistory([
+      ...bookmarkHistory,
+      currentBookmark,
+    ])
+
+    setCurrentBookmark(bookmark)
+    setPageNumber(pageNumber + 1)
+
+    loadProducts(bookmark, searchTerm)
+  }
+
+  const handlePrevious = () => {
+    if (pageNumber === 1) {
+      return
+    }
+
+    const previousBookmark =
+      bookmarkHistory[bookmarkHistory.length - 1]
+
+    setBookmarkHistory(
+      bookmarkHistory.slice(0, -1)
+    )
+
+    setCurrentBookmark(previousBookmark)
+    setPageNumber(pageNumber - 1)
+
+    loadProducts(previousBookmark, searchTerm)
   }
 
   useEffect(() => {
@@ -115,7 +162,10 @@ function ProductList() {
           Rechercher
         </button>
 
-        <button type="button" onClick={handleReset}>
+        <button
+          type="button"
+          onClick={handleReset}
+        >
           Réinitialiser
         </button>
       </form>
@@ -139,9 +189,29 @@ function ProductList() {
       ))}
 
       {products.length > 0 && (
-        <button onClick={() => loadProducts(bookmark, searchTerm)}>
-          Suivant
-        </button>
+        <div>
+          <button
+            id="previous-button"
+            type="button"
+            onClick={handlePrevious}
+            disabled={pageNumber === 1}
+          >
+            Précédent
+          </button>
+
+          <p id="page-number">
+            Page {pageNumber}
+          </p>
+
+          <button
+            id="next-button"
+            type="button"
+            onClick={handleNext}
+            disabled={!hasNextPage}
+          >
+            Suivant
+          </button>
+        </div>
       )}
     </>
   )

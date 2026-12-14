@@ -13,7 +13,14 @@
       type: click
       element: button[type="submit"]
       waitForSelector: article
+        - name: Afficher les produits suivants
+      type: click
+      element: "#next-button"
 
+    - name: Revenir aux produits précédents
+      type: click
+      element: "#previous-button"
+      
     - name: Choisir un premier produit
       type: click
       element: article:nth-of-type(1) h2 a
