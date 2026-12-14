@@ -1042,3 +1042,78 @@ L'utilisateur peut maintenant accéder plus rapidement aux produits qui l'intér
 - l'EcoIndex reste classé **A**.
 
 Le léger surcoût énergétique observé est donc compensé par une amélioration réelle de l'expérience utilisateur et reste très faible par rapport à la version qui chargeait les 3000 produits simultanément.
+## Amélioration de l'expérience utilisateur — Itération n°2
+
+### Navigation entre les pages de résultats
+
+La deuxième amélioration concerne la navigation dans les résultats.
+
+Dans la version précédente, l'utilisateur pouvait uniquement avancer avec le bouton **Suivant**.
+
+Cette itération ajoute :
+
+- un bouton **Précédent** ;
+- un bouton **Suivant** ;
+- l'affichage du numéro de page courant.
+
+L'utilisateur peut ainsi parcourir les résultats dans les deux sens et mieux se repérer dans la liste.
+
+La pagination reste basée sur les `bookmark` retournés par CouchDB.
+
+Les bookmarks déjà utilisés sont conservés côté frontend afin de permettre le retour vers la page précédente.
+
+Cette amélioration ne modifie pas la limite de récupération : seulement **20 produits maximum** sont toujours chargés par requête.
+
+### Comparaison EcoIndex
+
+Le scénario mesuré comprend désormais :
+
+1. l'ouverture de la liste des produits ;
+2. une recherche sur `chocolat` ;
+3. le passage à la page suivante ;
+4. le retour à la page précédente.
+
+| Indicateur | Itération n°1 | Itération n°2 | Évolution |
+|---|---:|---:|---:|
+| EcoIndex | **83 A** | **83 A** | Stable |
+| Taille du DOM | 140 | **143** | +2,1 % |
+| Requêtes | 6 | **7** | +1 requête |
+| Taille transférée | 365,511 Ko | **368,879 Ko** | +0,9 % |
+
+L'EcoIndex reste donc classé **A**, malgré l'ajout de nouveaux éléments de navigation.
+
+L'augmentation du DOM est très faible et correspond principalement aux boutons de navigation et à l'affichage du numéro de page.
+
+La requête supplémentaire correspond au chargement d'une page supplémentaire de résultats.
+
+### Comparaison GreenFrame
+
+| Indicateur | Itération n°1 | Itération n°2 | Évolution |
+|---|---:|---:|---:|
+| Consommation énergétique | 82,610 mWh | **84,305 mWh** | +2,1 % |
+| Empreinte estimée | 36,514 mg CO₂e | **37,263 mg CO₂e** | +2,1 % |
+
+La consommation énergétique augmente légèrement d'environ **2 %**.
+
+Cette hausse reste faible et s'explique par les interactions supplémentaires du scénario : l'utilisateur consulte une page suivante puis revient à la page précédente.
+
+La consultation d'une fiche produit reste également stable, avec une consommation mesurée à environ **73,643 mWh**.
+
+### Analyse
+
+Cette deuxième itération améliore la compréhension et la fluidité de la navigation sans remettre en cause les optimisations environnementales précédentes.
+
+L'utilisateur peut maintenant :
+
+- avancer dans les résultats ;
+- revenir à la page précédente ;
+- connaître la page qu'il consulte.
+
+Le service conserve néanmoins ses principales optimisations :
+
+- 20 produits maximum par requête ;
+- utilisation des bookmarks CouchDB ;
+- absence de chargement global des 3000 produits ;
+- EcoIndex toujours classé **A**.
+
+Le léger surcoût observé reste donc limité par rapport au gain obtenu en matière d'expérience utilisateur.
