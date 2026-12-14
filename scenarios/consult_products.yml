@@ -4,6 +4,16 @@
 
   actions:
 
+    - name: Rechercher un produit
+      type: fill
+      element: input
+      value: chocolat
+
+    - name: Lancer la recherche
+      type: click
+      element: button[type="submit"]
+      waitForSelector: article
+
     - name: Choisir un premier produit
       type: click
       element: article:nth-of-type(1) h2 a
